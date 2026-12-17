@@ -349,16 +349,46 @@
   (should (equal (overleaf-workspace-clean-cookie "overleaf_session2=s%3Aabc" "overleaf_session2") "s%3Aabc"))
   (should (equal (overleaf-workspace-clean-cookie "s:\"abc.def\"" "overleaf_session2") "s:abc.def")))
 
-(ert-deftest overleaf-workspace-test-sync-ignore-regexp ()
+(ert-deftest overleaf-workspace-test-sync-ignores-build-output-only ()
+  (let* ((dir (file-name-as-directory (make-temp-file "ows-sync-" t)))
+         (conn (emacs-collab--make-conn :root dir))
+         (s (overleaf-workspace--make-session :conn conn :main (expand-file-name "main.tex" dir)))
+         (overleaf-workspace--sessions (list s))
+         (emacs-collab-build-cache-ttl 0)
+         (emacs-collab-build--cache (make-hash-table :test 'equal))
+         (overleaf-workspace-sync-ignore-regexp nil))
+    (unwind-protect
+        (progn
+          ;; before any build: only files named after the main file
+          (should (overleaf-workspace-sync-ignored-p conn "main.pdf"))
+          (should (overleaf-workspace-sync-ignored-p conn "main.aux"))
+          (should (overleaf-workspace-sync-ignored-p conn "_minted-main/"))
+          (should-not (overleaf-workspace-sync-ignored-p conn "plot.pdf"))
+          (should-not (overleaf-workspace-sync-ignored-p conn "images/a.png"))
+          ;; after a build: what the .fls lists
+          (with-temp-file (expand-file-name "main.fls" dir)
+            (insert "PWD " dir "\nINPUT main.tex\nOUTPUT main.pdf\nOUTPUT gen/fig.pdf\n"))
+          (should (overleaf-workspace-sync-ignored-p conn "gen/fig.pdf"))
+          (should (overleaf-workspace-sync-ignored-p conn "main.fls"))
+          (should-not (overleaf-workspace-sync-ignored-p conn "plot.pdf"))
+          ;; the user override
+          (let ((overleaf-workspace-sync-ignore-regexp "\\.tmp\\'"))
+            (should (overleaf-workspace-sync-ignored-p conn "x.tmp"))
+            (should-not (overleaf-workspace-sync-ignored-p conn "x.png")))
+          ;; the attach predicate still keeps PDFs and images out of live syncing
+          (should-not (overleaf-workspace--attach-p conn "plot.pdf"))
+          (should (overleaf-workspace--attach-p conn "main.tex")))
+      (delete-directory dir t))))
+
+(ert-deftest overleaf-workspace-test-install-leaves-global-ignore-alone ()
   (let ((emacs-collab-sync-ignore-regexp nil)
         (emacs-collab-attach-predicate nil)
         (emacs-collab-need-auth-function nil))
     (unwind-protect
         (progn
           (overleaf-workspace--install)
-          (should (equal emacs-collab-sync-ignore-regexp overleaf-workspace-unsynced-regexp))
-          (should (string-match-p emacs-collab-sync-ignore-regexp "build/main.pdf"))
-          (should-not (string-match-p emacs-collab-sync-ignore-regexp "images/a.png"))
+          (should-not emacs-collab-sync-ignore-regexp)
+          (should (eq emacs-collab-attach-predicate #'overleaf-workspace--attach-p))
           (overleaf-workspace--uninstall)
-          (should-not emacs-collab-sync-ignore-regexp))
+          (should-not emacs-collab-attach-predicate))
       (overleaf-workspace--uninstall))))

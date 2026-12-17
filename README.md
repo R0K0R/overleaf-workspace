@@ -103,8 +103,9 @@ Keys, in buffers of the project (`overleaf-workspace-mode`):
 | `M-t D` | `emacs-collab-delete-file`: delete this file here and on Overleaf (asks first) |
 
 When AUCTeX finishes a build, the PDF pane shows the new PDF. Files in
-`build/` and PDFs, `.aux` and similar are never attached for syncing
-(`overleaf-workspace-unsynced-regexp`).
+`build/` and PDFs, `.aux` and similar are never attached as live buffers
+(`overleaf-workspace-unsynced-regexp`); whether a file is uploaded is a
+separate rule, below.
 
 `overleaf-quit` is `emacs-collab-layout-quit`: it offers to save the
 project's files, shuts down the project's language server, disconnects the
@@ -125,4 +126,6 @@ its header for the environment variables.
 
 ## New files and images
 
-Any new or changed file in the local copy that is not open as a live buffer (a pasted image in `images/`, a file saved from a new buffer, a figure a script wrote) is uploaded to the project (text as text, everything else as a binary upload). Build output matching `overleaf-workspace-unsynced-regexp` (this includes every `.pdf`), dotfiles and Emacs backup files are skipped. A deletion in the local copy is never sent, so `latexmk -C` cannot delete anything on Overleaf; use `M-t D`. See `emacs-collab-sync` in emacs-collab for the switches.
+Any new or changed file in the local copy that is not open as a live buffer (a pasted image in `images/`, a file saved from a new buffer, a figure a script wrote) is uploaded to the project (text as text, everything else as a binary upload). What latexmk built is not: Overleaf's own rule applies, so a path is build output if some `*.fls` file in the local copy lists it as `OUTPUT` (or an `.fdb_latexmk` lists it as generated); latexmk's `-outdir`/`-auxdir` (AUCTeX's `TeX-output-dir`, or a `latexmkrc` in the copy) are skipped, and before the first build the files named after the main file (`main.pdf`, `main.aux`, ..., `_minted-main/`). A figure `plot.pdf` is therefore uploaded. `overleaf-workspace-sync-ignore-regexp` adds paths of your own. Dotfiles, Emacs backup files and `*.conflict.*` copies are skipped.
+
+Changes carry a base. If the project changed a `.tex` file you also edited outside a live buffer, Overleaf's text and yours are merged; an image changed on both sides keeps yours as `NAME.conflict.png` and brings Overleaf's back. A file you deleted locally (`latexmk -C` deletes only build output, which is never asked about) is deleted on Overleaf only after Emacs asks once, when idle: "Delete N file(s) on overleaf? (y/n/v=view list)". `n` keeps them on Overleaf and not asked again; `M-x emacs-collab-restore-file` brings one back. `M-t D` still deletes at once. See `emacs-collab-sync` in emacs-collab for the switches.

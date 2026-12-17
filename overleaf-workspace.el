@@ -37,6 +37,7 @@
 (require 'seq)
 (require 'emacs-collab)
 (require 'emacs-collab-layout)
+(require 'emacs-collab-build)
 (require 'emacs-collab-mirror)
 
 (defgroup overleaf-workspace nil
@@ -87,12 +88,18 @@ copy (see `emacs-collab-read-mirror-dir'); nil suggests nothing, and
   (concat "\\(?:\\`\\|/\\)\\(?:build\\|out\\|_minted[^/]*\\)/"
           "\\|\\.\\(?:pdf\\|aux\\|log\\|out\\|toc\\|lof\\|lot\\|fls\\|fdb_latexmk"
           "\\|synctex\\(?:\\.gz\\)?\\|bbl\\|blg\\|bcf\\|run\\.xml\\|nav\\|snm\\|vrb\\)\\'")
-  "Project-relative paths that are never attached for syncing.
+  "Project-relative paths that are never attached as live buffers.
 Local build output and binary files: the PDF the local latexmk writes
-into the mirror must not be sent to the bridge as a document.  The same
-paths are also never uploaded by the mirror sync
-\(`emacs-collab-sync-ignore-regexp')."
+into the mirror must not be sent to the bridge as a document.  This is
+only about live syncing; whether a file is uploaded by the mirror sync is
+decided by `overleaf-workspace-sync-ignored-p'."
   :type 'regexp)
+
+(defcustom overleaf-workspace-sync-ignore-regexp nil
+  "Extra project-relative paths the mirror sync never uploads, or nil.
+On top of what latexmk built (see `overleaf-workspace-sync-ignored-p'):
+a figure PDF that no LaTeX run wrote is uploaded."
+  :type '(choice (const nil) regexp))
 
 (defvar overleaf-workspace-project-history nil
   "History of projects entered, for completion.")
@@ -375,16 +382,31 @@ bridge reports `ready'.  Return the emacs-collab connection."
     (let* ((s (overleaf-workspace--make-session :server server :project project
                                                 :mirror (file-truename mirror)))
            (conn (emacs-collab-connect argv params creds)))
-      (setf (overleaf-workspace-session-conn s) conn)
+      (setf (overleaf-workspace-session-conn s) conn
+            (emacs-collab-conn-sync-ignore conn) #'overleaf-workspace-sync-ignored-p)
       (push s overleaf-workspace--sessions)
       conn)))
 
 (defun overleaf-workspace--attach-p (_conn path)
   (not (string-match-p overleaf-workspace-unsynced-regexp path)))
 
+(defun overleaf-workspace-sync-ignored-p (conn path)
+  "Non-nil if the mirror sync must not upload PATH of CONN's project.
+PATH is project-relative, with a trailing slash for a directory.  It is
+build output by latexmk's rule (listed as OUTPUT in a `.fls' file of the
+mirror, plus latexmk's output directories, and before the first build
+the files named after the main file), or matches
+`overleaf-workspace-sync-ignore-regexp'."
+  (or (emacs-collab-build-output-p
+       conn path
+       (lambda (c)
+         (when-let* ((s (overleaf-workspace--session-for-conn c)))
+           (overleaf-workspace-session-main s))))
+      (and overleaf-workspace-sync-ignore-regexp
+           (string-match-p overleaf-workspace-sync-ignore-regexp path))))
+
 (defun overleaf-workspace--install ()
-  (setq emacs-collab-attach-predicate #'overleaf-workspace--attach-p
-        emacs-collab-sync-ignore-regexp overleaf-workspace-unsynced-regexp)
+  (setq emacs-collab-attach-predicate #'overleaf-workspace--attach-p)
   (add-hook 'emacs-collab-ready-functions #'overleaf-workspace--on-ready)
   (add-hook 'find-file-hook #'overleaf-workspace--find-file-hook)
   (add-hook 'TeX-after-compilation-finished-functions #'overleaf-workspace--after-compile)
@@ -395,8 +417,6 @@ bridge reports `ready'.  Return the emacs-collab connection."
 (defun overleaf-workspace--uninstall ()
   (when (eq emacs-collab-attach-predicate #'overleaf-workspace--attach-p)
     (setq emacs-collab-attach-predicate nil))
-  (when (equal emacs-collab-sync-ignore-regexp overleaf-workspace-unsynced-regexp)
-    (setq emacs-collab-sync-ignore-regexp nil))
   (remove-hook 'emacs-collab-ready-functions #'overleaf-workspace--on-ready)
   (remove-hook 'find-file-hook #'overleaf-workspace--find-file-hook)
   (remove-hook 'TeX-after-compilation-finished-functions #'overleaf-workspace--after-compile)
