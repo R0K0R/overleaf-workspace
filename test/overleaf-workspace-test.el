@@ -48,8 +48,8 @@
 
 (ert-deftest ows-test-mirror-dir ()
   (let ((overleaf-workspace-mirror-directory "/m/"))
-    (should (equal (overleaf-workspace--mirror-dir '(:name "R&E (yulee)") '(:name "My Thesis"))
-                   "/m/R-E-yulee/My-Thesis/"))
+    (should (equal (overleaf-workspace--mirror-dir '(:name "R&E (lab)") '(:name "My Thesis"))
+                   "/m/R-E-lab/My-Thesis/"))
     (should (equal (overleaf-workspace--mirror-dir '(:name "s") '(:id "abc")) "/m/s/abc/"))))
 
 (ert-deftest ows-test-bridge-argv ()
@@ -99,15 +99,15 @@
 ;;; auth-source
 
 (ert-deftest ows-test-credentials-password-found ()
-  (ows-test--with-auth '("machine yulee.example port 10000 login me@x.org password s3cret")
+  (ows-test--with-auth '("machine lab.example port 10000 login me@x.org password s3cret")
     (let ((c (overleaf-workspace-credentials
-              '(:name "A" :url "https://yulee.example:10000" :auth password))))
+              '(:name "A" :url "https://lab.example:10000" :auth password))))
       (should (equal (alist-get 'method c) "password"))
       (should (equal (alist-get 'email c) "me@x.org"))
       (should (equal (alist-get 'password c) "s3cret")))
     ;; An explicit :user picks the matching entry.
     (let ((c (overleaf-workspace-credentials
-              '(:name "A" :url "https://yulee.example:10000" :auth password :user "me@x.org"))))
+              '(:name "A" :url "https://lab.example:10000" :auth password :user "me@x.org"))))
       (should (equal (alist-get 'password c) "s3cret")))))
 
 (ert-deftest ows-test-credentials-cookie-found ()
@@ -120,7 +120,7 @@
 
 (ert-deftest ows-test-credentials-missing-prompts-and-saves ()
   (ows-test--with-auth '("machine other.example login x password y")
-    (let ((server '(:name "A" :url "http://yulee.example:8020" :auth password))
+    (let ((server '(:name "A" :url "http://lab.example:8020" :auth password))
           (prompts 0))
       (cl-letf (((symbol-function 'read-string) (lambda (&rest _) (cl-incf prompts) "me@x.org"))
                 ((symbol-function 'read-passwd) (lambda (&rest _) (cl-incf prompts) "pw1"))
