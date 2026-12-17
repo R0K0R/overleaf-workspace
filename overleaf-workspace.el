@@ -459,8 +459,23 @@ the files named after the main file), or matches
     (define-key map (kbd "M-t c") #'overleaf-workspace-compile)
     (define-key map (kbd "M-t R") #'emacs-collab-rename-file)
     (define-key map (kbd "M-t D") #'emacs-collab-delete-file)
+    ;; The PDF pane, as in Noteworthy: M-J/M-K turn the page, M-H/M-L pan.
+    (define-key map (kbd "M-J") #'emacs-collab-layout-pdf-next-page)
+    (define-key map (kbd "M-K") #'emacs-collab-layout-pdf-previous-page)
+    (define-key map (kbd "M-H") #'emacs-collab-layout-pdf-pan-left)
+    (define-key map (kbd "M-L") #'emacs-collab-layout-pdf-pan-right)
     map)
   "Keymap of `overleaf-workspace-mode'.")
+
+(declare-function evil-define-key* "evil-core" (state keymap key def &rest bindings))
+;; Evil's normal and insert state maps would otherwise win over the minor
+;; mode's plain bindings (a global M-J in normal state, say).
+(with-eval-after-load 'evil
+  (evil-define-key* '(normal insert) overleaf-workspace-mode-map
+                    (kbd "M-J") #'emacs-collab-layout-pdf-next-page
+                    (kbd "M-K") #'emacs-collab-layout-pdf-previous-page
+                    (kbd "M-H") #'emacs-collab-layout-pdf-pan-left
+                    (kbd "M-L") #'emacs-collab-layout-pdf-pan-right))
 
 (define-minor-mode overleaf-workspace-mode
   "Keys for a buffer of an open Overleaf project.
