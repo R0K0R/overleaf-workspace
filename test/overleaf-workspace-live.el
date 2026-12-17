@@ -39,7 +39,7 @@
        (auth-source-cache-expiry nil)
        (overleaf-workspace-mirror-directory (expand-file-name "mirror/" base))
        (overleaf-workspace-bridge-command (list (getenv "OWS_LIVE_BRIDGE")))
-       (overleaf-workspace-servers (list (list :name "yulee-test" :url url :auth 'password)))
+       (overleaf-workspace-servers (list (list :name "live-test" :url url :auth 'password)))
        (emacs-collab-layout-state-file (expand-file-name "layout.eld" base))
        (emacs-collab-layout-register-lsp nil)
        (TeX-output-dir "build")
@@ -52,7 +52,7 @@
   (unwind-protect
       (progn
         ;; 1. Open.
-        (let* ((conn (overleaf-open-project "yulee-test" pid))
+        (let* ((conn (overleaf-open-project "live-test" pid))
                (mirror (overleaf-workspace-session-mirror (car overleaf-workspace--sessions))))
           (ows-live--wait (lambda () (emacs-collab-layout-project mirror)) 60 "layout")
           (ows-live--check "bridge ready and layout built" (emacs-collab-conn-ready conn))
@@ -97,7 +97,7 @@
             (ows-live--check "quit: project buffers gone"
                              (null (get-file-buffer main)))))
         ;; Reopen.
-        (let* ((conn (overleaf-open-project "yulee-test" (format "%s/project/%s" url pid)))
+        (let* ((conn (overleaf-open-project "live-test" (format "%s/project/%s" url pid)))
                (s (car overleaf-workspace--sessions))
                (mirror (overleaf-workspace-session-mirror s)))
           (ows-live--wait (lambda () (emacs-collab-layout-project mirror)) 60 "layout 2")
