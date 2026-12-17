@@ -99,6 +99,8 @@ Keys, in buffers of the project (`overleaf-workspace-mode`):
 | `M-t r` | `overleaf-workspace-resync`: fetch this buffer's text from the bridge again |
 | `M-t s` | `overleaf-workspace-status` |
 | `M-t c` | `overleaf-workspace-compile`: AUCTeX's LatexMk if it has one, else `latexmk` |
+| `M-t R` | `emacs-collab-rename-file`: rename this file here and on Overleaf |
+| `M-t D` | `emacs-collab-delete-file`: delete this file here and on Overleaf (asks first) |
 
 When AUCTeX finishes a build, the PDF pane shows the new PDF. Files in
 `build/` and PDFs, `.aux` and similar are never attached for syncing
@@ -120,3 +122,7 @@ They run against the reference loopback bridge (through `test/authbridge.py`,
 which asks for credentials like the real bridge). `test/overleaf-workspace-live.el`
 runs the same flow against a real server with a dedicated test account; see
 its header for the environment variables.
+
+## New files and images
+
+Any new or changed file in the local copy that is not open as a live buffer (a pasted image in `images/`, a file saved from a new buffer, a figure a script wrote) is uploaded to the project (text as text, everything else as a binary upload). Build output matching `overleaf-workspace-unsynced-regexp` (this includes every `.pdf`), dotfiles and Emacs backup files are skipped. A deletion in the local copy is never sent, so `latexmk -C` cannot delete anything on Overleaf; use `M-t D`. See `emacs-collab-sync` in emacs-collab for the switches.

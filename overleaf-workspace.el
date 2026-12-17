@@ -89,7 +89,9 @@ copy (see `emacs-collab-read-mirror-dir'); nil suggests nothing, and
           "\\|synctex\\(?:\\.gz\\)?\\|bbl\\|blg\\|bcf\\|run\\.xml\\|nav\\|snm\\|vrb\\)\\'")
   "Project-relative paths that are never attached for syncing.
 Local build output and binary files: the PDF the local latexmk writes
-into the mirror must not be sent to the bridge as a document."
+into the mirror must not be sent to the bridge as a document.  The same
+paths are also never uploaded by the mirror sync
+\(`emacs-collab-sync-ignore-regexp')."
   :type 'regexp)
 
 (defvar overleaf-workspace-project-history nil
@@ -381,7 +383,8 @@ bridge reports `ready'.  Return the emacs-collab connection."
   (not (string-match-p overleaf-workspace-unsynced-regexp path)))
 
 (defun overleaf-workspace--install ()
-  (setq emacs-collab-attach-predicate #'overleaf-workspace--attach-p)
+  (setq emacs-collab-attach-predicate #'overleaf-workspace--attach-p
+        emacs-collab-sync-ignore-regexp overleaf-workspace-unsynced-regexp)
   (add-hook 'emacs-collab-ready-functions #'overleaf-workspace--on-ready)
   (add-hook 'find-file-hook #'overleaf-workspace--find-file-hook)
   (add-hook 'TeX-after-compilation-finished-functions #'overleaf-workspace--after-compile)
@@ -392,6 +395,8 @@ bridge reports `ready'.  Return the emacs-collab connection."
 (defun overleaf-workspace--uninstall ()
   (when (eq emacs-collab-attach-predicate #'overleaf-workspace--attach-p)
     (setq emacs-collab-attach-predicate nil))
+  (when (equal emacs-collab-sync-ignore-regexp overleaf-workspace-unsynced-regexp)
+    (setq emacs-collab-sync-ignore-regexp nil))
   (remove-hook 'emacs-collab-ready-functions #'overleaf-workspace--on-ready)
   (remove-hook 'find-file-hook #'overleaf-workspace--find-file-hook)
   (remove-hook 'TeX-after-compilation-finished-functions #'overleaf-workspace--after-compile)
@@ -432,6 +437,8 @@ bridge reports `ready'.  Return the emacs-collab connection."
     (define-key map (kbd "M-t r") #'overleaf-workspace-resync)
     (define-key map (kbd "M-t s") #'overleaf-workspace-status)
     (define-key map (kbd "M-t c") #'overleaf-workspace-compile)
+    (define-key map (kbd "M-t R") #'emacs-collab-rename-file)
+    (define-key map (kbd "M-t D") #'emacs-collab-delete-file)
     map)
   "Keymap of `overleaf-workspace-mode'.")
 

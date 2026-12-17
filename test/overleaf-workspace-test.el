@@ -348,3 +348,17 @@
   (should (equal (overleaf-workspace-clean-cookie " s%3Aabc.def \n" "overleaf_session2") "s%3Aabc.def"))
   (should (equal (overleaf-workspace-clean-cookie "overleaf_session2=s%3Aabc" "overleaf_session2") "s%3Aabc"))
   (should (equal (overleaf-workspace-clean-cookie "s:\"abc.def\"" "overleaf_session2") "s:abc.def")))
+
+(ert-deftest overleaf-workspace-test-sync-ignore-regexp ()
+  (let ((emacs-collab-sync-ignore-regexp nil)
+        (emacs-collab-attach-predicate nil)
+        (emacs-collab-need-auth-function nil))
+    (unwind-protect
+        (progn
+          (overleaf-workspace--install)
+          (should (equal emacs-collab-sync-ignore-regexp overleaf-workspace-unsynced-regexp))
+          (should (string-match-p emacs-collab-sync-ignore-regexp "build/main.pdf"))
+          (should-not (string-match-p emacs-collab-sync-ignore-regexp "images/a.png"))
+          (overleaf-workspace--uninstall)
+          (should-not emacs-collab-sync-ignore-regexp))
+      (overleaf-workspace--uninstall))))
